@@ -1728,3 +1728,66 @@ class PackLaneDataVoxOcc(BaseTransform):
         packed_results['data_samples'] = data_sample
         
         return packed_results
+
+
+@TRANSFORMS.register_module()
+class VoxelCalibInfo(BaseTransform):
+    """Calibration-only replacement for ``Voxel_Generator_Cont``.
+
+    Instead of projecting the voxel grid on the CPU, this stores what the
+    model's ``GPUVoxelProjection`` needs to do it on the GPU:
+
+    - ``K``          (3, 3): camera intrinsics, as seen at this pipeline step
+    - ``ground2cam`` (3, 4): first three rows of the ground->camera transform
+    - ``H_vc``       (3, 3): virtual-camera homography
+    - ``feat_scale`` (2,):   (featW / img_w, featH / img_h)
+
+    Put it at the same place in the pipeline as ``Voxel_Generator_Cont``
+    (after the target generation / virtual-camera warp, before any resize),
+    so ``img`` is the warped image and the scale factors match exactly.
+    ``K`` is copied here because later transforms (``MultiTargetResize``)
+    rescale ``results['K']``.
+    """
+
+    def __init__(self, input_shape=(576, 1024), feat_downscale=16):
+        self.input_shape = input_shape
+        self.feat_downscale = feat_downscale
+
+    def transform(self, results: dict):
+        featH = self.input_shape[0] / self.feat_downscale
+        featW = self.input_shape[1] / self.feat_downscale
+
+        # same as Voxel_Generator_Cont: computed on the image before resizing
+        scale_x = featW / results["img"].shape[1]
+        scale_y = featH / results["img"].shape[0]
+
+        ground2cam = np.asarray(results["ground2cam"], dtype=np.float64)
+        assert ground2cam.shape[1] == 4 and ground2cam.shape[0] in (3, 4), \
+            f"unexpected ground2cam shape {ground2cam.shape}"
+
+        results["voxel_calib"] = dict(
+            K=np.asarray(results["K"], dtype=np.float32).copy(),
+            ground2cam=ground2cam[:3, :].astype(np.float32),
+            H_vc=np.asarray(results["H_vc"], dtype=np.float32).copy(),
+            feat_scale=np.array([scale_x, scale_y], dtype=np.float32),
+        )
+        return results
+
+
+@TRANSFORMS.register_module()
+class PackLaneDataVoxCalib(PackLaneDataVox):
+    """``PackLaneDataVox`` plus the per-sample calibration from ``VoxelCalibInfo``.
+
+    Adds to ``inputs``: ``voxel_calib_K``, ``voxel_calib_ground2cam``,
+    ``voxel_calib_H_vc`` and ``voxel_calib_feat_scale`` (float32 tensors).
+    """
+
+    def transform(self, results):
+        packed_results = super().transform(results)
+        calib = results.get("voxel_calib", None)
+        assert calib is not None, \
+            "PackLaneDataVoxCalib needs VoxelCalibInfo earlier in the pipeline"
+        for key in ("K", "ground2cam", "H_vc", "feat_scale"):
+            packed_results["inputs"][f"voxel_calib_{key}"] = to_tensor(
+                np.ascontiguousarray(calib[key], dtype=np.float32))
+        return packed_results

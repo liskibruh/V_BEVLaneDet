@@ -49,3 +49,47 @@ class CustomDataPreprocessor(DetDataPreprocessor):
         processed["inputs"] = processed_inputs
 
         return processed
+
+
+VOXEL_CALIB_KEYS = (
+    "voxel_calib_K",
+    "voxel_calib_ground2cam",
+    "voxel_calib_H_vc",
+    "voxel_calib_feat_scale",
+)
+
+
+@MODELS.register_module()
+class CustomDataPreprocessorCalib(CustomDataPreprocessor):
+    """``CustomDataPreprocessor`` that also batches the voxel calibration.
+
+    The ``voxel_calib_*`` inputs packed by ``PackLaneDataVoxCalib`` are
+    stacked into float32 tensors on the model's device:
+    K (B, 3, 3), ground2cam (B, 3, 4), H_vc (B, 3, 3), feat_scale (B, 2).
+    """
+
+    def forward(self, data, training=False):
+        # Pop the calibration before delegating, so the parent does exactly
+        # the same work as for CustomDataPreprocessor (no extra cast_data pass
+        # over data_samples, which costs several ms), then move only the small
+        # calibration tensors.
+        inputs = dict(data["inputs"])
+        calib = {}
+        for key in VOXEL_CALIB_KEYS:
+            value = inputs.pop(key, None)
+            if value is None:
+                continue
+            if isinstance(value, (list, tuple)):
+                value = torch.stack(value, dim=0)
+            calib[key] = value
+
+        processed = super().forward(
+            {**data, "inputs": inputs},
+            training=training,
+        )
+
+        calib = self.cast_data(calib)
+        processed["inputs"].update(
+            {k: v.to(dtype=torch.float32) for k, v in calib.items()})
+
+        return processed
