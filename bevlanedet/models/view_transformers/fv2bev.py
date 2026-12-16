@@ -567,3 +567,95 @@ class ExplicitVoxelProjectionBilinearHeightAware(BaseModule):
         ).unsqueeze(1).contiguous()
 
         return voxel_feats, voxel_mask
+
+
+@MODELS.register_module()
+class ExplicitVoxelProjectionBilinearV2(ExplicitVoxelProjectionBilinear):
+    """``ExplicitVoxelProjectionBilinear`` with the pixel-convention fix.
+
+    The projected coordinates use the edge convention (0 = left/top edge of
+    the feature map, Wf = right edge), so with ``align_corners=False`` they
+    normalise as ``2u/Wf - 1``. The original ``(2u + 1)/Wf - 1`` assumes the
+    centre convention and shifts every sample by half a feature cell.
+    Everything else is identical to ``ExplicitVoxelProjectionBilinear``.
+    """
+
+    def forward(
+        self,
+        x,
+        voxel_proj_idx,
+        voxel_valid_mask,
+    ):
+        B, C, Hf, Wf = x.shape
+
+        assert voxel_proj_idx.shape == (
+            B, 2, self.num_voxels
+        )
+
+        assert voxel_valid_mask.shape == (
+            B, self.num_voxels
+        )
+
+        idx = voxel_proj_idx.to(
+            device=x.device,
+            dtype=torch.float32,
+        )
+
+        valid = voxel_valid_mask.to(
+            device=x.device,
+            dtype=torch.bool,
+        )
+
+        u = idx[:, 0, :]  # (B, N)
+        v = idx[:, 1, :]  # (B, N)
+
+        # edge convention -> [-1, 1] for align_corners=False
+        u_norm = 2.0 * u / Wf - 1.0
+        v_norm = 2.0 * v / Hf - 1.0
+
+        sampling_grid = torch.stack(
+            [u_norm, v_norm],
+            dim=-1,
+        ).unsqueeze(1)  # (B, 1, N, 2)
+
+        sampling_grid = sampling_grid.to(dtype=x.dtype)
+
+        gathered = nn.functional.grid_sample(
+            x,
+            sampling_grid,
+            mode='bilinear',
+            padding_mode='zeros',
+            align_corners=False,
+        )  # (B, C, 1, N)
+
+        gathered = gathered.squeeze(2)  # (B, C, N)
+
+        gathered = gathered * valid.unsqueeze(1).to(
+            dtype=gathered.dtype
+        )
+
+        voxel_feats = gathered.reshape(
+            B,
+            C,
+            self.num_grids_x,
+            self.num_grids_y,
+            self.num_grids_z,
+        )
+
+        # (B, C, Nx, Ny, Nz) -> (B, C, Nx, Nz, Ny)
+        voxel_feats = voxel_feats.permute(
+            0, 1, 2, 4, 3
+        ).contiguous()
+
+        voxel_mask = valid.reshape(
+            B,
+            self.num_grids_x,
+            self.num_grids_y,
+            self.num_grids_z,
+        )
+
+        voxel_mask = voxel_mask.permute(
+            0, 1, 3, 2
+        ).unsqueeze(1).contiguous()
+
+        return voxel_feats, voxel_mask

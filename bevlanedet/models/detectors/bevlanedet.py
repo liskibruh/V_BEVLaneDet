@@ -1308,3 +1308,38 @@ class BEVLaneDetVoxUpscaledCenternessHeightAware(BEVLaneDetVoxUpscaledCenterness
             return self.bev_lane_head(bev_feats), self.fv_lane_head(img)
         else:
             return self.bev_lane_head(bev_feats)
+
+
+
+@MODELS.register_module()
+class BEVLaneDetVoxUpscaledGPU(BEVLaneDetVoxUpscaled):
+    """``BEVLaneDetVoxUpscaled`` with the voxel projection done on the GPU.
+
+    Expects ``inputs`` to carry the per-sample calibration batched by
+    ``CustomDataPreprocessorCalib`` (``voxel_calib_K``,
+    ``voxel_calib_ground2cam``, ``voxel_calib_H_vc``,
+    ``voxel_calib_feat_scale``) instead of precomputed
+    ``voxel_proj_index`` / ``voxel_valid_mask``.
+
+    ``voxel_projection`` holds only a non-persistent buffer, and every other
+    layer keeps its name, so ``BEVLaneDetVoxUpscaled`` checkpoints load with
+    ``strict=True``. Use it with ``ExplicitVoxelProjectionBilinearV2`` as the
+    view transformer for the pixel-convention fix.
+    """
+
+    def __init__(self, *args, voxel_projection, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.voxel_projection = MODELS.build(voxel_projection)
+
+    def _forward(self, inputs):
+        vox_proj_idx, vox_valid_mask = self.voxel_projection(
+            inputs['voxel_calib_K'],
+            inputs['voxel_calib_ground2cam'],
+            inputs['voxel_calib_H_vc'],
+            inputs['voxel_calib_feat_scale'],
+        )
+        return super()._forward({
+            'img': inputs['img'],
+            'voxel_proj_index': vox_proj_idx,
+            'voxel_valid_mask': vox_valid_mask,
+        })
