@@ -2,14 +2,26 @@
 
 The data pipeline and ``data_preprocessor`` run once, outside the timed
 region: one real test sample is loaded, preprocessed and kept on the GPU,
-then ``model._forward(inputs)`` is timed with per-iteration CUDA events.
-FP32, no conv-BN fusion, ``cudnn.benchmark = False``.
+then ``model._forward(inputs)`` is timed in two ways, each with its own
+warm-up, in every run:
+
+* GPU time (pipelined): CUDA events recorded around each ``_forward`` and a
+  single synchronize after the loop. The CPU may queue the next iteration
+  while the GPU is still busy, so this is GPU execution time per forward,
+  not end-to-end latency.
+* Latency: wall-clock time per iteration with ``torch.cuda.synchronize()``
+  on both sides of ``_forward``, i.e. what one isolated inference costs,
+  including Python/launch overhead.
+
+FP32, no conv-BN fusion, ``cudnn.benchmark = False``. TF32 is disabled by
+default (``--tf32 off``).
 
 Example::
 
     python tools/analysis_tools/benchmark_forward.py \
         configs/bevlanedet/bench_baseline_apollo.py \
-        --checkpoint checkpoints2/bevlanedet_base_r34_apollo_standard_exp1_epoch50.pth
+        --checkpoint checkpoints2/bevlanedet_base_r34_apollo_standard_exp1_epoch50.pth \
+        --tf32 off --num-warmup 100 --num-iter 500 --repeat-num 3
 """
 import argparse
 import logging
@@ -43,6 +55,9 @@ def parse_args():
                         help='timed iterations per run')
     parser.add_argument('--repeat-num', type=int, default=3,
                         help='number of timed runs')
+    parser.add_argument('--tf32', choices=('on', 'off'), default='off',
+                        help='allow TF32 in cuDNN convolutions and CUDA '
+                        'matmuls (default: off, i.e. strict FP32)')
     parser.add_argument('--work-dir',
                         help='where benchmark_forward.log is written '
                         '(default: the config work_dir)')
@@ -148,11 +163,16 @@ def check_forward_outputs(model, inputs, logger):
     return out
 
 
-def timed_run(model, inputs, num_warmup, num_iter):
+def warmup(model, inputs, num_warmup):
+    for _ in range(num_warmup):
+        model._forward(inputs)
+    torch.cuda.synchronize()
+
+
+def timed_run_gpu(model, inputs, num_warmup, num_iter):
+    """GPU time (pipelined): CUDA events, one synchronize after the loop."""
     with torch.inference_mode():
-        for _ in range(num_warmup):
-            model._forward(inputs)
-        torch.cuda.synchronize()
+        warmup(model, inputs, num_warmup)
 
         torch.cuda.reset_peak_memory_stats()
         starts = [torch.cuda.Event(enable_timing=True)
@@ -170,6 +190,40 @@ def timed_run(model, inputs, num_warmup, num_iter):
     return times, peak
 
 
+def timed_run_latency(model, inputs, num_warmup, num_iter):
+    """Latency: wall clock per iteration, synchronize on both sides."""
+    times = np.empty(num_iter, dtype=np.float64)
+    with torch.inference_mode():
+        warmup(model, inputs, num_warmup)
+
+        torch.cuda.reset_peak_memory_stats()
+        for i in range(num_iter):
+            torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            model._forward(inputs)
+            torch.cuda.synchronize()
+            times[i] = (time.perf_counter() - t0) * 1000
+
+    peak = torch.cuda.max_memory_allocated()
+    return times, peak
+
+
+def stats(times):
+    mean = float(times.mean())
+    return dict(mean=mean,
+                median=float(np.median(times)),
+                p95=float(np.percentile(times, 95)),
+                min=float(times.min()),
+                max=float(times.max()),
+                fps=1000.0 / mean)
+
+
+def format_stats(s):
+    return (f'mean {s["mean"]:.3f} ms, median {s["median"]:.3f} ms, '
+            f'p95 {s["p95"]:.3f} ms, min {s["min"]:.3f} ms, '
+            f'max {s["max"]:.3f} ms, FPS {s["fps"]:.1f}')
+
+
 def main():
     args = parse_args()
 
@@ -181,6 +235,11 @@ def main():
 
     init_default_scope(cfg.get('default_scope', 'mmdet'))
     torch.backends.cudnn.benchmark = False
+    # Set before the model is built, so every kernel sees the same setting.
+    use_tf32 = args.tf32 == 'on'
+    torch.backends.cudnn.allow_tf32 = use_tf32
+    torch.backends.cuda.matmul.allow_tf32 = use_tf32
+    precision = 'FP32 with TF32' if use_tf32 else 'FP32 (TF32 disabled)'
 
     logger.info('=' * 72)
     logger.info(f'benchmark_forward  {time.strftime("%Y-%m-%d %H:%M:%S")}')
@@ -197,10 +256,11 @@ def main():
     logger.info(f'cuDNN          : {torch.backends.cudnn.version()}')
     logger.info(f'cudnn.benchmark: {torch.backends.cudnn.benchmark}')
     logger.info(f'cudnn.deterministic: {torch.backends.cudnn.deterministic}')
-    logger.info(f'cudnn.allow_tf32: {torch.backends.cudnn.allow_tf32}, '
-                f'cuda.matmul.allow_tf32: '
-                f'{torch.backends.cuda.matmul.allow_tf32} (torch defaults)')
-    logger.info('precision      : FP32, no conv-BN fusion')
+    logger.info(f'--tf32         : {args.tf32}')
+    logger.info(f'cudnn.allow_tf32: {torch.backends.cudnn.allow_tf32}')
+    logger.info(f'cuda.matmul.allow_tf32: '
+                f'{torch.backends.cuda.matmul.allow_tf32}')
+    logger.info(f'precision      : {precision}, no conv-BN fusion')
     from bevlanedet.provenance import code_provenance
     logger.info(code_provenance())
     logger.info(f'warmup / iter / repeat: {args.num_warmup} / '
@@ -247,30 +307,58 @@ def main():
     del out
 
     # ---- timing --------------------------------------------------------
-    means, peaks = [], []
+    # Each run times GPU time (pipelined) and then latency, each after its
+    # own warm-up of --num-warmup iterations.
+    gpu_runs, lat_runs, peaks = [], [], []
     for r in range(args.repeat_num):
-        times, peak = timed_run(model, inputs, args.num_warmup, args.num_iter)
-        mean = float(times.mean())
-        means.append(mean)
+        times, peak = timed_run_gpu(model, inputs, args.num_warmup,
+                                    args.num_iter)
+        s = stats(times)
+        gpu_runs.append(s)
         peaks.append(peak)
-        logger.info(
-            f'run {r + 1}/{args.repeat_num}: mean {mean:.3f} ms, '
-            f'median {float(np.median(times)):.3f} ms, '
-            f'p95 {float(np.percentile(times, 95)):.3f} ms, '
-            f'min {float(times.min()):.3f} ms, '
-            f'max {float(times.max()):.3f} ms, '
-            f'FPS {1000.0 / mean:.1f}, '
-            f'peak mem {peak / 2**20:.1f} MiB')
+        logger.info(f'run {r + 1}/{args.repeat_num} GPU time (pipelined): '
+                    f'{format_stats(s)}, peak mem {peak / 2**20:.1f} MiB')
 
-    overall = float(np.mean(means))
+        times, peak = timed_run_latency(model, inputs, args.num_warmup,
+                                        args.num_iter)
+        s = stats(times)
+        lat_runs.append(s)
+        peaks.append(peak)
+        logger.info(f'run {r + 1}/{args.repeat_num} latency            : '
+                    f'{format_stats(s)}, peak mem {peak / 2**20:.1f} MiB')
+
+    def overall(runs, key):
+        return float(np.mean([s[key] for s in runs]))
+
     logger.info('-' * 72)
-    logger.info(f'overall mean of run means: {overall:.3f} ms '
-                f'(FPS {1000.0 / overall:.1f}; run means '
-                f'{", ".join(f"{m:.3f}" for m in means)}; '
-                f'spread {max(means) - min(means):.3f} ms)')
-    logger.info(f'peak GPU memory (max_memory_allocated): '
-                f'{max(peaks) / 2**20:.1f} MiB')
-    logger.info(f'trainable params: {n_trainable:,}')
+    for name, runs in (('GPU time (pipelined)', gpu_runs),
+                       ('latency', lat_runs)):
+        means = [s['mean'] for s in runs]
+        m = overall(runs, 'mean')
+        logger.info(f'{name}: overall mean of run means {m:.3f} ms '
+                    f'(FPS {1000.0 / m:.1f}; run means '
+                    f'{", ".join(f"{x:.3f}" for x in means)}; '
+                    f'spread {max(means) - min(means):.3f} ms)')
+
+    # One line per metric, for copying. Each value is averaged over runs.
+    lat_mean = overall(lat_runs, 'mean')
+    gpu_mean = overall(gpu_runs, 'mean')
+    logger.info('=' * 72)
+    logger.info(f'SUMMARY ({osp.basename(args.config)}, {precision}, '
+                f'{args.repeat_num} runs x {args.num_iter} iter, '
+                f'means over runs)')
+    logger.info(f'latency mean (ms): {lat_mean:.3f}')
+    logger.info(f'latency median (ms): {overall(lat_runs, "median"):.3f}')
+    logger.info(f'latency p95 (ms): {overall(lat_runs, "p95"):.3f}')
+    logger.info(f'latency FPS: {1000.0 / lat_mean:.1f}')
+    logger.info(f'GPU time mean (ms): {gpu_mean:.3f}')
+    logger.info(f'GPU time median (ms): {overall(gpu_runs, "median"):.3f}')
+    logger.info(f'peak GPU memory (MiB, max_memory_allocated): '
+                f'{max(peaks) / 2**20:.1f}')
+    logger.info(f'trainable params (with FV head): {n_trainable:,}')
+    logger.info(f'trainable params (without FV head): '
+                f'{n_trainable - n_fv:,}')
+    logger.info('=' * 72)
     logger.info(f'log written to {osp.abspath(log_file)}')
 
 
