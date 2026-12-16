@@ -54,6 +54,9 @@ def main():
     # Build runner from config
     runner = Runner.from_cfg(cfg)
 
+    from bevlanedet.provenance import code_provenance
+    runner.logger.info(code_provenance())
+
     # Resume from latest checkpoint if requested
     if args.resume:
         _original_torch_load = torch.load

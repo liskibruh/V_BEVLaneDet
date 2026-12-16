@@ -126,6 +126,9 @@ def main():
     logger = MMLogger.get_instance(
         'mmdet', log_file=log_file, log_level='INFO')
 
+    from bevlanedet.provenance import code_provenance
+    logger.info(code_provenance())
+
     benchmark = eval(f'{args.task}_benchmark')(args, cfg, distributed, logger)
     benchmark.run(args.repeat_num)
 

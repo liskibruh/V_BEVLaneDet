@@ -60,6 +60,9 @@ def main():
     # Build runner
     runner = Runner.from_cfg(cfg)
 
+    from bevlanedet.provenance import code_provenance
+    runner.logger.info(code_provenance())
+
     # Run evaluation
     runner.test()
 
