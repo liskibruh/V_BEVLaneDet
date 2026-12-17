@@ -96,7 +96,7 @@ def check_dataset(name, old_cfg, new_cfg, data_root, model_cfg, args, device):
             with torch.no_grad():
                 gpu_uv, gpu_mask = proj(
                     inp['voxel_calib_K'], inp['voxel_calib_ground2cam'],
-                    inp['voxel_calib_H_vc'], inp['voxel_calib_feat_scale'])
+                    inp['voxel_calib_H_vc'], inp['voxel_calib_img_hw'])
         finally:
             torch.cuda.set_sync_debug_mode('default')
 

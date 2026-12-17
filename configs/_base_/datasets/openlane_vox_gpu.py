@@ -51,8 +51,6 @@ train_pipeline = [
         ),
     dict(
         type="VoxelCalibInfo",
-        input_shape=input_shape,
-        feat_downscale=feat_downscale,
         ),
     dict(
         type="MultiTargetResize",
@@ -79,8 +77,6 @@ val_pipeline = [
         ),
     dict(
         type="VoxelCalibInfo",
-        input_shape=input_shape,
-        feat_downscale=feat_downscale,
         ),
     dict(type="Resize", scale=(input_shape[1], input_shape[0]), keep_ratio=False),
     dict(type="PackLaneDataVoxCalib")

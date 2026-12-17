@@ -94,13 +94,14 @@ class GPUVoxelProjection(BaseModule):
         xx, yy, zz = torch.meshgrid(x_centers, y_centers, z_centers, indexing="ij")
         return torch.stack((xx, yy, zz), dim=-1).reshape(-1, 3).T.contiguous()
 
-    def forward(self, K, ground2cam, H_vc, feat_scale):
+    def forward(self, K, ground2cam, H_vc, img_hw):
         """
         Args:
             K:          (B, 3, 3) camera intrinsics.
             ground2cam: (B, 3, 4) or (B, 4, 4) ground -> camera transform.
             H_vc:       (B, 3, 3) virtual-camera homography.
-            feat_scale: (B, 2) = (featW / img_w, featH / img_h).
+            img_hw:     (B, 2) = (img_h, img_w) of the image the voxels are
+                        projected into (``VoxelCalibInfo``).
 
         Returns:
             voxel_proj_idx:   (B, 2, N) float32, (u, v) in feature pixels,
@@ -114,7 +115,13 @@ class GPUVoxelProjection(BaseModule):
             K = K.to(device=device, dtype=torch.float32)
             g2c = ground2cam.to(device=device, dtype=torch.float32)[:, :3, :]
             H = H_vc.to(device=device, dtype=torch.float32)
-            scale = feat_scale.to(device=device, dtype=torch.float32)
+            # image -> feature-map scale (featW / img_w, featH / img_h).
+            # Divided in float64, then rounded once to float32, exactly as
+            # Voxel_Generator_Cont does it in numpy.
+            img_hw = img_hw.to(device=device, dtype=torch.float64)
+            scale = torch.stack(
+                (self.featW / img_hw[:, 1], self.featH / img_hw[:, 0]), dim=-1
+            ).to(torch.float32)
 
             # ground -> camera: (B, 3, 4) @ (4, N) -> (B, 3, N)
             cam = torch.matmul(g2c, self.voxel_centers_homo)

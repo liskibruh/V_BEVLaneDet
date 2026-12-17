@@ -1,8 +1,4 @@
-"""Train BEVLaneDet (baseline) on ApolloSim, split: rare_subset.
-
-Self-contained: does not depend on the feat_downscale value in
-configs/_base_/commons.py (which is set for the voxel model).
-"""
+"""Train BEVLaneDet (baseline) on ApolloSim, split: rare_subset."""
 from mmengine.config import read_base
 
 with read_base():
@@ -10,16 +6,6 @@ with read_base():
     from ..._base_.models.bevlanedet_r34 import *
     from ..._base_.schedulers.schedule_2x import *
     from ..._base_.default_runtime import *
-
-# ---- model: stride-32 features ---------------------------------------------
-# The baseline is built for stride-32 features (FC view transformers of
-# 18x32 / 9x16 cells), as in bench_baseline_apollo.py and the
-# bevlanedet_base_r34_* checkpoints.
-feat_downscale = 32
-model['s32_view_transformer']['image_featmap_size'] = (
-    512, input_shape[0] // feat_downscale, input_shape[1] // feat_downscale)
-model['s64_view_transformer']['image_featmap_size'] = (
-    1024, input_shape[0] // (feat_downscale * 2), input_shape[1] // (feat_downscale * 2))
 
 # ---- data: ApolloSim split -------------------------------------------------
 train_ann_path = 'data_splits/rare_subset/train.json'

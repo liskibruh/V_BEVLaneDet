@@ -6,16 +6,6 @@ with read_base():
     from .._base_.schedulers.schedule_2x import *
     from .._base_.default_runtime import *
 
-# The baseline (BEVLaneDet) is built for stride-32 features: its checkpoints
-# were trained with commons.feat_downscale = 32 (FC view transformers of
-# 18x32 / 9x16 cells), but commons.py now sets 16 for the voxel model.
-# Restore the stride-32 sizes so bevlanedet_base_r34_* checkpoints load.
-feat_downscale = 32
-model['s32_view_transformer']['image_featmap_size'] = (
-    512, input_shape[0] // feat_downscale, input_shape[1] // feat_downscale)
-model['s64_view_transformer']['image_featmap_size'] = (
-    1024, input_shape[0] // (feat_downscale * 2), input_shape[1] // (feat_downscale * 2))
-
 default_scope = 'mmdet'
 
 custom_imports = dict(

@@ -57,7 +57,9 @@ train_pipeline = [
         roi_y=y_range,
         grid_res=(meter_per_pixel, meter_per_pixel, meter_per_pixel),
         input_shape=input_shape,
-        feat_downscale=feat_downscale,
+        # Feature stride of the voxel models that read voxel_proj_index
+        # (ResNet out_indices=(2, 3): stage 3, stride 16).
+        feat_downscale=16,
         ),
     dict(
         type="MultiTargetResize",
@@ -90,7 +92,9 @@ val_pipeline = [
         roi_y=y_range,
         grid_res=(meter_per_pixel, meter_per_pixel, meter_per_pixel),
         input_shape=input_shape,
-        feat_downscale=feat_downscale,
+        # Feature stride of the voxel models that read voxel_proj_index
+        # (ResNet out_indices=(2, 3): stage 3, stride 16).
+        feat_downscale=16,
         ),
     dict(type="Resize", scale=(input_shape[1], input_shape[0]), keep_ratio=False),
     dict(type="PackLaneDataVox")

@@ -1,7 +1,5 @@
 input_shape = (576, 1024)
 output_2d_shape = (144, 256)
-# feat_downscale = 32   # for BEVLaneDet (Base)
-feat_downscale = 16     # for BEVLaneDet (Vox)
 
 base_height=1.786
 x_range = (3, 103)

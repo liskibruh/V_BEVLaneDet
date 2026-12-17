@@ -55,7 +55,7 @@ VOXEL_CALIB_KEYS = (
     "voxel_calib_K",
     "voxel_calib_ground2cam",
     "voxel_calib_H_vc",
-    "voxel_calib_feat_scale",
+    "voxel_calib_img_hw",
 )
 
 
@@ -65,7 +65,7 @@ class CustomDataPreprocessorCalib(CustomDataPreprocessor):
 
     The ``voxel_calib_*`` inputs packed by ``PackLaneDataVoxCalib`` are
     stacked into float32 tensors on the model's device:
-    K (B, 3, 3), ground2cam (B, 3, 4), H_vc (B, 3, 3), feat_scale (B, 2).
+    K (B, 3, 3), ground2cam (B, 3, 4), H_vc (B, 3, 3), img_hw (B, 2).
     """
 
     def forward(self, data, training=False):

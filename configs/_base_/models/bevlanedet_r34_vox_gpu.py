@@ -3,6 +3,10 @@ from mmengine.config import read_base
 with read_base():
     from ..commons import *
 
+# Stride of the backbone features the voxel projection samples
+# (ResNet out_indices=(2, 3): stage 3, stride 16).
+feat_downscale = 16
+
 model = dict(
     type="BEVLaneDetVoxUpscaledGPU",
     # type="BEVLaneDetVoxUpscaledCenterness",

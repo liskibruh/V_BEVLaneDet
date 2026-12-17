@@ -3,6 +3,10 @@ from mmengine.config import read_base
 with read_base():
     from ..commons import *
 
+# Stride of the backbone features the view transformer reads
+# (ResNet out_indices=(3,): stage 4, stride 32).
+feat_downscale = 32
+
 model = dict(
     type="BEVLaneDetMod",
     # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),

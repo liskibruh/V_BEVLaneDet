@@ -1318,7 +1318,7 @@ class BEVLaneDetVoxUpscaledGPU(BEVLaneDetVoxUpscaled):
     Expects ``inputs`` to carry the per-sample calibration batched by
     ``CustomDataPreprocessorCalib`` (``voxel_calib_K``,
     ``voxel_calib_ground2cam``, ``voxel_calib_H_vc``,
-    ``voxel_calib_feat_scale``) instead of precomputed
+    ``voxel_calib_img_hw``) instead of precomputed
     ``voxel_proj_index`` / ``voxel_valid_mask``.
 
     ``voxel_projection`` holds only a non-persistent buffer, and every other
@@ -1336,7 +1336,7 @@ class BEVLaneDetVoxUpscaledGPU(BEVLaneDetVoxUpscaled):
             inputs['voxel_calib_K'],
             inputs['voxel_calib_ground2cam'],
             inputs['voxel_calib_H_vc'],
-            inputs['voxel_calib_feat_scale'],
+            inputs['voxel_calib_img_hw'],
         )
         return super()._forward({
             'img': inputs['img'],
