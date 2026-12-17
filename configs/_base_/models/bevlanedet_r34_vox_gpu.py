@@ -27,7 +27,11 @@ model = dict(
         init_cfg=dict(type='Pretrained', checkpoint='torchvision://resnet34'),
     ),
     view_transformer=dict(
-        type="ExplicitVoxelProjectionBilinearV2",
+        # V1 sampler ((2u + 1)/W - 1), matching the checkpoints trained with
+        # BEVLaneDetVoxUpscaled. V2 (2u/W - 1) fixes a half-cell shift but
+        # would need retraining.
+        type="ExplicitVoxelProjectionBilinear",
+        # type="ExplicitVoxelProjectionBilinearV2",
         # type="ExplicitVoxelProjectionBilinearHeightAware",
         z_range=z_range,
         roi_x=x_range,
