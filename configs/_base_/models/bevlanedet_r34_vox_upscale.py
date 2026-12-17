@@ -5,9 +5,6 @@ with read_base():
 
 model = dict(
     type="BEVLaneDetVoxUpscaled",
-    # type="BEVLaneDetVoxUpscaledCenterness",
-    # type="BEVLaneDetVoxUpscaledCenternessHeightAware",
-    # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),
     data_preprocessor=dict(
         type='CustomDataPreprocessor',
         # mean=[124.67  138.17 145.12]      # mean and std computed for Apollo
@@ -28,7 +25,6 @@ model = dict(
     ),
     view_transformer=dict(
         type="ExplicitVoxelProjectionBilinear",
-        # type="ExplicitVoxelProjectionBilinearHeightAware",
         z_range=z_range,
         roi_x=x_range,
         roi_y=y_range,
@@ -38,7 +34,6 @@ model = dict(
         type="FVLaneHead",
         output_size=output_2d_shape,
         input_channels=512,
-        # input_channels=256,
         embed_net_cfg=dict(
             type="InstanceEmbedding",
             ci=32,
@@ -49,7 +44,6 @@ model = dict(
     bev_lane_head=dict(
         type="BEVLaneHeadVoxMod",
         output_size=bev_shape,
-        # input_channels=64,
         input_channels=128,
         embed_net_cfg=dict(
             type="InstanceEmbeddingWithOffset",
@@ -99,6 +93,5 @@ model = dict(
     fv_loss_embed_weight=0.5,
     bb_out_ch=512,      # depends on backbone's (resnet) "out_indices" parameter
                         # [64, 128, 256, 512] for out_indices (0, 1, 2, 3)
-    # bev_feat_ch=int(64*((2*z_range)/meter_per_pixel)),
     bev_feat_ch=128,
 )

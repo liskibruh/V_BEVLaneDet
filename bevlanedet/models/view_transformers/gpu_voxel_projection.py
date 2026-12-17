@@ -62,7 +62,7 @@ class GPUVoxelProjection(BaseModule):
         self.featW = input_shape[1] / feat_downscale
 
         centers = self._build_centers(roi_x, roi_y, grid_res)  # (3, N)
-        # Voxel_Generator_Cont.transform: voxel_centers[[1, 0, 2], :]
+        # same axis reorder as Voxel_Generator_Cont.transform
         centers = centers[[1, 0, 2], :]
         centers_homo = torch.cat(
             [centers, torch.ones(1, centers.shape[1], dtype=torch.float32)],

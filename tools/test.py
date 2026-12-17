@@ -1,15 +1,13 @@
 import argparse
-import bevlanedet
+
 import torch
+
+import bevlanedet  # noqa: F401  (registers the bevlanedet modules)
 
 from mmengine.config import Config
 from mmengine.runner import Runner
 from mmengine.registry import init_default_scope
 from mmengine.runner import checkpoint as mmengine_checkpoint
-
-_original_load_from_local = (
-    mmengine_checkpoint.CheckpointLoader._schemes['']
-)
 
 def load_from_local_compat(filename, map_location=None):
     return torch.load(
@@ -26,7 +24,7 @@ mmengine_checkpoint.CheckpointLoader.register_scheme(
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description='Debug BEVLaneDet evaluation pipeline'
+        description='Evaluate BEVLaneDet / V_BEVLaneDet'
     )
 
     parser.add_argument(
@@ -81,4 +79,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    main()

@@ -17,7 +17,7 @@ vc_config = dict(
     vc_intrinsic=[[2015., 0., 960.],
                 [0., 2015., 540.],
                 [0., 0., 1.]],
-    vc_im_shape=(1920, 1080)           # todo: use consistent axes order
+    vc_im_shape=(1920, 1080)           # (width, height)
 )
 
 albu_train_transforms = [
@@ -36,7 +36,7 @@ train_pipeline = [
         vc_config=vc_config
         ),
     dict(
-        type="Voxel_Generator_Cont", 
+        type="Voxel_Generator_Cont",
         base_height=base_height,
         z_range=z_range,
         roi_x=x_range,
@@ -58,20 +58,19 @@ train_pipeline = [
         keymap={'img': 'image'}
         ),
     dict(type="PackLaneDataVox")
-    # todo: add normlization in data_preprocessor in model config
 ]
 
 val_pipeline = [
     dict(type="LoadImageFromFile"),
     dict(
-        type="GenerateLaneTargets",     # todo: this warps the image in vc and also generates gts, the gts part is not required for evaluation
+        type="GenerateLaneTargets",     # warps the image into the virtual camera (GT targets unused at test time)
         x_range=x_range,
         y_range=y_range,
         meter_per_pixel=meter_per_pixel,
         vc_config=vc_config
         ),
     dict(
-        type="Voxel_Generator_Cont", 
+        type="Voxel_Generator_Cont",
         base_height=base_height,
         z_range=z_range,
         roi_x=x_range,
@@ -84,8 +83,6 @@ val_pipeline = [
         ),
     dict(type="Resize", scale=(input_shape[1], input_shape[0]), keep_ratio=True),
     dict(type="PackLaneDataVox")
-    # dict(type="RandomFlip", prob=0.5),
-    
 ]
 
 train_dataloader = dict(
@@ -97,7 +94,6 @@ train_dataloader = dict(
         data_root=data_root,
         ann_file=train_ann_path,
         pipeline=train_pipeline,
-        lazy_init=False # todo: dummy for now
     )
 )
 
@@ -110,7 +106,6 @@ val_dataloader = dict(
         data_root=data_root,
         ann_file=val_ann_path,
         pipeline=val_pipeline,
-        lazy_init=False # todo: dummy for now
     )
 )
 

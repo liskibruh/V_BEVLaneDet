@@ -260,10 +260,7 @@ def copy_selected_annotations(
 
 if __name__ == "__main__":
 
-    root_dir = (
-        r"C:\Users\oo_wa\Downloads\python_scripts"
-        r"\BEVLaneDet2\data\OpenLane"
-    )
+    root_dir = os.path.join("data", "OpenLane")
 
     out_dir = os.path.join(root_dir, 'subset')
     os.makedirs(out_dir, exist_ok=True)

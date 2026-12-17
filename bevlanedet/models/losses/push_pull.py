@@ -52,7 +52,6 @@ class NDPushPullLoss(nn.Module):
                 pos_featmap = bfeat[:, instance_mask].T.contiguous()  #  mask_num x N
                 instance_center = pos_featmap.mean(dim=0, keepdim=True)  # N x mask_num (mean)-> N x 1
                 instance_centers[i] = instance_center
-                # TODO xxx
                 instance_loss = torch.clamp(torch.cdist(pos_featmap, instance_center) - self.margin_var, min=0.0)
                 pull_loss.append(instance_loss.mean())
             for i in range(1, int(C) + 1):

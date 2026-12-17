@@ -10,10 +10,8 @@ and the validity masks.
 The GPU projection runs under ``torch.cuda.set_sync_debug_mode("error")``, so
 any host-device sync inside it raises.
 
-Example (data lives in another checkout):
-    python tools/analysis_tools/check_gpu_projection.py \
-        --apollo-root ../BEVLaneDet2/data/Apollo_Sim_3D_Lane_Release/ \
-        --openlane-root ../BEVLaneDet2/data/OpenLane/
+Example (data roots default to the configs' ./data/...):
+    python tools/analysis_tools/check_gpu_projection.py --num-samples 50
 """
 import argparse
 import os.path as osp

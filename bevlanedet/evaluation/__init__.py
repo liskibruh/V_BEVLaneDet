@@ -1,3 +1,3 @@
-from .lane_eval import LaneEval, LaneEvalVis
+from .lane_eval import LaneEvalVis
 
-__all__ = ['LaneEval', 'LaneEvalVis']
+__all__ = ['LaneEvalVis']

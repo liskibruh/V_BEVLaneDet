@@ -11,19 +11,19 @@ class SoftIOULoss(nn.Module):
         super().__init__()
         self.ignore_index = ignore_index
         self.eps = eps
-    
+
     def forward(self, outputs, targets):
         mask = (targets != self.ignore_index).float()
-        
+
         outputs = outputs.float()
         targets = targets.float()
-        
+
         intersection = torch.sum(outputs * targets * mask)
-        
+
         union = torch.sum(
             outputs * mask +
             targets * mask -
             outputs * targets * mask
         )
-        
+
         return 1 - intersection / (union + self.eps)

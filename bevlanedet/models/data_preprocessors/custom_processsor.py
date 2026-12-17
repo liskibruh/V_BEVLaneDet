@@ -18,7 +18,7 @@ class CustomDataPreprocessor(DetDataPreprocessor):
         assert "img" in inputs
 
         img = inputs["img"]
-        
+
         voxel_proj_idx = inputs.get("voxel_proj_index")
         voxel_valid_mask = inputs.get("voxel_valid_mask")
 

@@ -26,14 +26,6 @@ vc_config = dict(
     vc_im_shape=(1920, 1280)
 )
 
-# # virtual camera
-# vc_config = dict(
-#     use_virtual_cam=True,
-#     vc_height=1.7860000133514404,      # same as BEVLaneDet
-#     vc_pitch=0.04325083977888603,
-#     vc_im_shape=(1920, 1080)           # todo: use consistent axes order
-# )
-
 albu_train_transforms = [
     dict(type="MotionBlur", p=0.2),
     dict(type="RandomBrightnessContrast"),
@@ -49,9 +41,7 @@ train_pipeline = [
         meter_per_pixel=meter_per_pixel,
         vc_config=vc_config
         ),
-    dict(
-        type="VoxelCalibInfo",
-        ),
+    dict(type="VoxelCalibInfo"),
     dict(
         type="MultiTargetResize",
         image_size=input_shape,
@@ -63,25 +53,20 @@ train_pipeline = [
         keymap={'img': 'image'}
         ),
     dict(type="PackLaneDataVoxCalib")
-    # todo: add normlization in data_preprocessor in model config
 ]
 
 val_pipeline = [
     dict(type="LoadImageFromFile"),
     dict(
-        type="GenerateOpenLaneTargets",     # todo: this warps the image in vc and also generates gts, the gts part is not required for evaluation
+        type="GenerateOpenLaneTargets",     # warps the image into the virtual camera (GT targets unused at test time)
         x_range=x_range,
         y_range=y_range,
         meter_per_pixel=meter_per_pixel,
         vc_config=vc_config
         ),
-    dict(
-        type="VoxelCalibInfo",
-        ),
+    dict(type="VoxelCalibInfo"),
     dict(type="Resize", scale=(input_shape[1], input_shape[0]), keep_ratio=False),
     dict(type="PackLaneDataVoxCalib")
-    # dict(type="RandomFlip", prob=0.5),
-    
 ]
 
 train_dataloader = dict(
@@ -93,7 +78,6 @@ train_dataloader = dict(
         data_root=data_root,
         ann_dir=train_ann_path,
         pipeline=train_pipeline,
-        lazy_init=False # todo: dummy for now
     )
 )
 
@@ -106,7 +90,6 @@ val_dataloader = dict(
         data_root=data_root,
         ann_dir=val_ann_path,
         pipeline=val_pipeline,
-        lazy_init=False # todo: dummy for now
     )
 )
 

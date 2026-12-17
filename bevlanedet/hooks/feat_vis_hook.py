@@ -20,58 +20,58 @@ class FeatMapVisHook(Hook):
         self.interval = interval
         self.channel_reduction = channel_reduction
         self.topk = topk
-        self.alpha = alpha  
-        
+        self.alpha = alpha
+
         self._handles = []
         self._captured_features = {}
-        
+
         self.counter = 0
-        
+
     def _get_forward_hook(self, layer_name):
-        
+
         def hook_fn(module, inputs, output):
             feat = output[0] if isinstance(output, (list, tuple)) else output
-            self._captured_features[layer_name] = feat[0].detach().cpu()\
-                
+            self._captured_features[layer_name] = feat[0].detach().cpu()
+
         return hook_fn
-    
+
     def before_run(self, runner):
-        
+
         model = runner.model.modules() if is_model_wrapper(runner.model) else runner.model
         modules = dict(model.named_modules())
-        
+
         for layer_name in self.target_layers:
             if layer_name not in modules:
                 runner.logger.warning(
                     f"[FeatureMapVisHook] Layer {layer_name} not found in model. "
                     f"Available top-level modules: {list(model._modules().keys())}"
                 )
-                
+
                 continue
-                
+
             handle = modules[layer_name].register_forward_hook(
                 self._get_forward_hook(layer_name)
             )
-            
+
             self._handles.append(handle)
-    
+
     def before_train_iter(self, runner, batch_idx, data_batch=None):
         self._captured_features.clear()
-    
+
     def after_train_iter(self, runner, batch_idx, data_batch=None, outputs=None):
         if runner.rank != 0 or (runner.iter + 1) % self.interval !=0:
             return
-        
+
         if not self._captured_features:
             return
-        
+
         overlaid_img = self._extract_img(data_batch)
-        
+
         out_dir = os.path.join(runner.work_dir, 'featmaps_succ_exp')
         sample_dir = os.path.join(out_dir, f"sample{self.counter}")
         os.makedirs(sample_dir, exist_ok=True)
-        
-        
+
+
         for layer_name, feat_tensor in self._captured_features.items():
             drawn_img = self.visualize_activation(
                 feat_tensor,
@@ -79,64 +79,22 @@ class FeatMapVisHook(Hook):
                 alpha=self.alpha,
                 vmax=5.0
             )
-            # drawn_img = runner.visualizer.draw_featmap(
-            #     featmap=feat_tensor,
-            #     overlaid_image=overlaid_img,
-            #     channel_reduction=self.channel_reduction,
-            #     topk=self.topk,
-            #     alpha=self.alpha
-            # )
-        
+
             safe_name = layer_name.replace('.', '_')
-            # runner.visualizer.add_image(
-            #     name=f"featmap/{safe_name}",
-            #     image=drawn_img,
-            #     step=runner.iter+1
-            # )
-            
+
             path = os.path.join(sample_dir, f"{safe_name}_epoch{runner.epoch}_iter{runner.iter+1}.jpg")
-            
+
             cv2.imwrite(path, drawn_img)
-            
+
             self.counter += 1
-                
+
     def after_run(self, runner):
-        
+
         for handle in self._handles:
             handle.remove()
-            
+
         self._handles.clear()
-    
-    # @staticmethod    
-    # def visualize_activation(feat, overlaid_img=None, alpha=0.5):
 
-    #     # Average across channels
-    #     feat = feat.mean(dim=0)
-
-    #     # Apply sigmoid
-    #     feat = torch.sigmoid(feat)
-
-    #     # Convert to [0, 255]
-    #     feat = (feat.numpy() * 255).astype(np.uint8)
-
-    #     # Resize to input image dimensions
-    #     feat = cv2.resize(
-    #         feat,
-    #         (1024, 576),
-    #         interpolation=cv2.INTER_LINEAR
-    #     )
-
-    #     # Apply fixed JET colormap
-    #     heatmap = cv2.applyColorMap(feat, cv2.COLORMAP_JET)
-
-    #     if overlaid_img is not None:
-    #         heatmap = cv2.addWeighted(
-    #             overlaid_img, 1 - alpha,
-    #             heatmap, alpha,
-    #             0
-    #         )
-
-    #     return heatmap
     @staticmethod
     def visualize_activation(
         feat,
@@ -145,7 +103,6 @@ class FeatMapVisHook(Hook):
         vmax=5.0
     ):
         # feat: [C, H, W]
-
         # Average across channels
         feat = feat.float().mean(dim=0)
 
@@ -178,29 +135,29 @@ class FeatMapVisHook(Hook):
             )
 
         return heatmap
-        
-    @staticmethod    
+
+    @staticmethod
     def _extract_img(data_batch):
         if not isinstance(data_batch, dict) or 'inputs' not in data_batch:
             print(f"data_batch is not a dict or 'inputs' is not found in data_batch")
-        
+
         inputs = data_batch['inputs']
-        
+
         img_tensor = inputs['img'][0] if isinstance(inputs, dict) else inputs[0]
-        
+
         if not isinstance(img_tensor, torch.Tensor) or img_tensor.ndim != 3:
             return None
-        
+
         img = img_tensor.detach().cpu().permute(1, 2, 0).numpy()
-        
+
         if img.dtype != np.uint8:
             img_min, img_max = img.min(), img.max()
-            
+
             if img_max > img_min:
                 img = (img - img_min) / (img_max - img_min) * 255.0
-            
+
             img = img.astype(np.uint8)
-        
+
         return img[..., ::-1].copy()
 
 
@@ -217,13 +174,13 @@ class FeatMapVisHookCustom(Hook):
         self.interval = interval
         self.channel_reduction = channel_reduction
         self.topk = topk
-        self.alpha = alpha  
-        
+        self.alpha = alpha
+
         self._handles = []
         self._captured_features = {}
-        
+
         self.counter = 0
-        
+
         self.feature_limits = {
             'backbone.layer3': {
                 'signed': 0.45,
@@ -243,11 +200,7 @@ class FeatMapVisHookCustom(Hook):
             },
             'downscale': {
               'signed': 1.0,
-              'magnitude': 1.0  
-            },
-            'spatial_relation_module': {
-                'signed': 0.22,
-                'magnitude': 2.2
+              'magnitude': 1.0
             },
             'fv_lane_head.fv_up': {
                 'signed': 19.0,
@@ -290,45 +243,45 @@ class FeatMapVisHookCustom(Hook):
                 'magnitude': 3.0
             }
         }
-        
+
     def _get_forward_hook(self, layer_name):
-        
+
         def hook_fn(module, inputs, output):
             feat = output[0] if isinstance(output, (list, tuple)) else output
-            self._captured_features[layer_name] = feat[0].detach().cpu()\
-                
+            self._captured_features[layer_name] = feat[0].detach().cpu()
+
         return hook_fn
-    
+
     def before_run(self, runner):
-        
+
         model = runner.model.modules() if is_model_wrapper(runner.model) else runner.model
         modules = dict(model.named_modules())
-        
+
         for layer_name in self.target_layers:
             if layer_name not in modules:
                 runner.logger.warning(
                     f"[FeatureMapVisHook] Layer {layer_name} not found in model. "
                     f"Available top-level modules: {list(modules.keys())}"
                 )
-                
+
                 continue
-                
+
             handle = modules[layer_name].register_forward_hook(
                 self._get_forward_hook(layer_name)
             )
-            
+
             self._handles.append(handle)
-    
+
     def before_train_iter(self, runner, batch_idx, data_batch=None):
         self._captured_features.clear()
-    
+
     def after_train_iter(self, runner, batch_idx, data_batch=None, outputs=None):
         if runner.rank != 0 or (runner.iter + 1) % self.interval !=0:
             return
-        
+
         if not self._captured_features:
             return
-        
+
         overlaid_img = self._extract_img(data_batch)
 
         out_dir = os.path.join(
@@ -344,7 +297,7 @@ class FeatMapVisHookCustom(Hook):
         os.makedirs(sample_dir, exist_ok=True)
 
         for layer_name, feat_tensor in self._captured_features.items():
-            
+
             print(f"\nLayer: {layer_name}")
             self.get_activation_stats(feat_tensor)
 
@@ -393,14 +346,14 @@ class FeatMapVisHookCustom(Hook):
                 os.path.join(sample_dir, f'{safe_name}_magnitude.png'),
                 magnitude_img
             )
-                
+
     def after_run(self, runner):
-        
+
         for handle in self._handles:
             handle.remove()
-            
+
         self._handles.clear()
-    
+
     @staticmethod
     def reduce_feature(feat):
         """
@@ -514,7 +467,7 @@ class FeatMapVisHookCustom(Hook):
             )
 
         return heatmap
-    
+
     @staticmethod
     def get_activation_stats(feat):
 
@@ -541,27 +494,27 @@ class FeatMapVisHookCustom(Hook):
                     quantiles.tolist()
                 ))
             )
-        
-    @staticmethod    
+
+    @staticmethod
     def _extract_img(data_batch):
         if not isinstance(data_batch, dict) or 'inputs' not in data_batch:
             print(f"data_batch is not a dict or 'inputs' is not found in data_batch")
-        
+
         inputs = data_batch['inputs']
-        
+
         img_tensor = inputs['img'][0] if isinstance(inputs, dict) else inputs[0]
-        
+
         if not isinstance(img_tensor, torch.Tensor) or img_tensor.ndim != 3:
             return None
-        
+
         img = img_tensor.detach().cpu().permute(1, 2, 0).numpy()
-        
+
         if img.dtype != np.uint8:
             img_min, img_max = img.min(), img.max()
-            
+
             if img_max > img_min:
                 img = (img - img_min) / (img_max - img_min) * 255.0
-            
+
             img = img.astype(np.uint8)
-        
+
         return img[..., ::-1].copy()

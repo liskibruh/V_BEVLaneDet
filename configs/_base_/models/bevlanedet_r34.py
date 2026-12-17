@@ -9,7 +9,6 @@ feat_downscale = 32
 
 model = dict(
     type="BEVLaneDet",
-    # init_cfg=dict(type='Pretrained', checkpoint='path/to/bevlanedet_checkpoint.pth'),
     data_preprocessor=dict(
         type='CustomDataPreprocessor',
         # mean=[124.67  138.17 145.12]      # mean and std computed for Apollo
@@ -60,28 +59,6 @@ model = dict(
             co=2
         )
     ),
-    # lane_head=dict(
-    #     fv_lane_head=dict(
-    #         type="FVLaneHead",
-    #         output_size=output_2d_shape,
-    #         input_channels=512,
-    #         embed_net_cfg=dict(
-    #             type="InstanceEmbedding",
-    #             ci=32,
-    #             co=2
-    #         )
-    #     ),
-    #     bev_lane_head=dict(
-    #         type="BEVLaneHead",
-    #         output_size=bev_shape,
-    #         input_channels=512,
-    #         embed_net_cfg=dict(
-    #             type="InstanceEmbedding_offset_y_z",
-    #             ci=64,
-    #             co=2
-    #         )
-    #     )
-    # ),
     loss_seg=dict(
         type='SegLoss',
         bce_loss=dict(
