@@ -39,6 +39,11 @@ def parse_args():
         help='Directory to save logs/results'
     )
 
+    parser.add_argument(
+        '--checkpoint',
+        help='Checkpoint to evaluate (overrides load_from in the config)'
+    )
+
     return parser.parse_args()
 
 
@@ -51,6 +56,14 @@ def main():
     # Optional work directory override
     if args.work_dir is not None:
         cfg.work_dir = args.work_dir
+
+    if args.checkpoint is not None:
+        cfg.load_from = args.checkpoint
+
+    # Without a checkpoint the runner would evaluate untrained weights.
+    if not cfg.get('load_from'):
+        raise SystemExit(
+            'No checkpoint: pass --checkpoint or set load_from in the config.')
 
     # Initialize MMDetection scope
     init_default_scope(
@@ -68,4 +81,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    main()
