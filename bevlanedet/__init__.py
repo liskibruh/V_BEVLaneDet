@@ -4,7 +4,8 @@ from .datasets.transforms import GenerateLaneTargets, GenerateOpenLaneTargets, M
 from .evaluation import LaneEvalVis
 from .hooks import FeatMapVisHook, FeatMapVisHookCustom, GradientMonitorHook
 from .models.data_preprocessors import CustomDataPreprocessor, CustomDataPreprocessorCalib
-from .models.detectors import BEVLaneDet, BEVLaneDetVoxUpscaled, BEVLaneDetVoxUpscaledGPU
+from .models.detectors import BEVLaneDet, BEVLaneDetVoxUpscaled, BEVLaneDetVoxUpscaledGPU, \
+    BEVLaneDetVoxUpscaledGPUCenterness, BEVLaneDetVoxUpscaledGPUAblations
 from .models.heads import InstanceEmbedding, FVLaneHead, InstanceEmbeddingWithOffset, \
     BEVLaneHead, BEVLaneHeadVoxMod
 from .models.losses import SoftIOULoss, NDPushPullLoss
@@ -18,7 +19,7 @@ __all__ = [
     'LaneEvalVis',
     'FeatMapVisHook', 'FeatMapVisHookCustom', 'GradientMonitorHook',
     'CustomDataPreprocessor', 'CustomDataPreprocessorCalib',
-    'BEVLaneDet', 'BEVLaneDetVoxUpscaled', 'BEVLaneDetVoxUpscaledGPU',
+    'BEVLaneDet', 'BEVLaneDetVoxUpscaled', 'BEVLaneDetVoxUpscaledGPU', 'BEVLaneDetVoxUpscaledGPUCenterness', 'BEVLaneDetVoxUpscaledGPUAblations',
     'InstanceEmbedding', 'FVLaneHead', 'InstanceEmbeddingWithOffset', 'BEVLaneHead', 'BEVLaneHeadVoxMod',
     'SoftIOULoss', 'NDPushPullLoss',
     'FCTransform_', 'ExplicitVoxelProjectionBilinear', 'ExplicitVoxelProjectionBilinearV2',

@@ -194,7 +194,7 @@ class FeatMapVisHookCustom(Hook):
                 'signed': 1.5,
                 'magnitude': 1.5
             },
-            'learned_height_compressor': {
+            'height_compressor': {
                 'signed': 1.0,
                 'magnitude': 1.0
             },

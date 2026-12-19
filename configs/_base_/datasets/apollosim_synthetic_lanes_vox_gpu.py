@@ -4,8 +4,8 @@ with read_base():
     from ..commons import *
 
 data_root = "./data/Apollo_Sim_3D_Lane_Release/"
-train_ann_path = "data_splits/standard/train.json"
-val_ann_path = "data_splits/standard/test.json"
+train_ann_path = "data_splits/standard/train.json"          # this is just the default path, overriden in main (root) configs (configs/bevlanedet/main_configs/*)
+val_ann_path = "data_splits/standard/test.json"             # this is just the default path, overriden in main (root) configs (configs/bevlanedet/main_configs/*)
 
 dataset = "ApolloSimDataset"
 

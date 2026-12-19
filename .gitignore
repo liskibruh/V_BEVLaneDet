@@ -7,5 +7,7 @@ __pycache__/
 
 /data
 /checkpoints2
-/work_dirs*
+/work_dirs
+/work_dirs_train
+/work_dirs_test
 /*egg-info*

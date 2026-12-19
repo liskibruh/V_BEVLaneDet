@@ -4,8 +4,8 @@ with read_base():
     from ..commons import *
 
 data_root = "./data/OpenLane/"
-train_ann_path = "lane3d_300/training/"
-val_ann_path = "lane3d_300/validation/"
+train_ann_path = "lane3d_300/training/"     # this is just the default path, overriden in main (root) configs (configs/bevlanedet/main_configs/*)
+val_ann_path = "lane3d_300/validation/"     # this is just the default path, overriden in main (root) configs (configs/bevlanedet/main_configs/*)
 
 dataset = "OpenLaneDataset"
 

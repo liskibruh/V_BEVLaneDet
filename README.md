@@ -15,7 +15,7 @@ Monocular 3D lane detection on ApolloSim and OpenLane with two models:
 bevlanedet/            models, datasets, transforms, evaluation, hooks
 configs/_base_/        shared settings (commons, datasets, models, schedule, runtime)
 configs/bevlanedet/
-  train/               one config per model and dataset/split
+  main_configs/        one config per model and dataset/split
   bench_*.py           forward-latency benchmark configs
 logs2/                 training logs of the reported runs
 tools/
@@ -43,10 +43,10 @@ Data is expected under `data/` (`data/Apollo_Sim_3D_Lane_Release/`,
 
 ```
 # train (work dirs default to ./work_dirs_train/<config>)
-python tools/train.py configs/bevlanedet/train/vox_gpu_apollo_standard.py
+python tools/train.py configs/bevlanedet/main_configs/vox_gpu_apollo_standard.py
 
 # evaluate
-python tools/test.py configs/bevlanedet/train/vox_gpu_apollo_standard.py \
+python tools/test.py configs/bevlanedet/main_configs/vox_gpu_apollo_standard.py \
     --checkpoint checkpoints2/bevlanedet_vox_r34_apollo_standard_exp1_epoch50.pth
 
 # forward latency on one cached batch

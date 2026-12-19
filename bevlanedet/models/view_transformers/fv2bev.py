@@ -85,13 +85,20 @@ class ExplicitVoxelProjectionBilinear(BaseModule):
         """Feature-pixel coordinates -> ``grid_sample`` coordinates in [-1, 1]."""
         return (2.0 * u + 1.0) / Wf - 1.0, (2.0 * v + 1.0) / Hf - 1.0
 
-    def forward(self, x, voxel_proj_idx, voxel_valid_mask):
+    def forward(self, x, voxel_proj_idx, voxel_valid_mask, height_distribution=None):
         """
         Args:
-            x:                (B, C, Hf, Wf) backbone feature map.
-            voxel_proj_idx:   (B, 2, N) projected feature coordinates,
-                              index 0 = u (column), index 1 = v (row).
-            voxel_valid_mask: (B, N), True for valid projections.
+            x:                   (B, C, Hf, Wf) backbone feature map.
+            voxel_proj_idx:      (B, 2, N) projected feature coordinates,
+                                 index 0 = u (column), index 1 = v (row).
+            voxel_valid_mask:    (B, N), True for valid projections.
+            height_distribution: optional (B, Nz + 1, Hf, Wf) per-pixel height
+                                 probabilities (softmax over the channels; the
+                                 last channel is the invalid bin). If given,
+                                 each voxel's feature is weighted by the
+                                 probability of its own height bin, sampled at
+                                 the same location as the feature. If None,
+                                 plain sampling.
 
         Returns:
             voxel_feats: (B, C, Nx, Nz, Ny)
@@ -109,13 +116,32 @@ class ExplicitVoxelProjectionBilinear(BaseModule):
         sampling_grid = torch.stack([u_norm, v_norm], dim=-1).unsqueeze(1)  # (B, 1, N, 2)
         sampling_grid = sampling_grid.to(dtype=x.dtype)
 
-        gathered = nn.functional.grid_sample(
+        if height_distribution is not None:
+            assert height_distribution.shape == (B, self.num_grids_z + 1, Hf, Wf), (
+                f'Expected height distribution shape {(B, self.num_grids_z + 1, Hf, Wf)}, '
+                f'got {tuple(height_distribution.shape)}')
+            # sample features and height probabilities in one pass, so both
+            # use exactly the same grid (and the same pixel convention)
+            x = torch.cat([x, height_distribution.to(device=x.device, dtype=x.dtype)], dim=1)
+
+        sampled = nn.functional.grid_sample(
             x,
             sampling_grid,
             mode='bilinear',
             padding_mode='zeros',
             align_corners=False,
-        ).squeeze(2)  # (B, C, N)
+        ).squeeze(2)  # (B, C, N), or (B, C + Nz + 1, N) with a height distribution
+
+        gathered = sampled[:, :C]
+
+        if height_distribution is not None:
+            # voxels are ordered (Nx, Ny, Nz) with z fastest, so voxel n lies
+            # in height bin n % Nz: pick that bin's probability for each voxel
+            z_idx = torch.arange(self.num_voxels, device=x.device) % self.num_grids_z
+            height_weights = sampled[:, C:].gather(
+                1, z_idx.view(1, 1, -1).expand(B, 1, -1))  # (B, 1, N)
+            gathered = gathered * height_weights
+
         gathered = gathered * valid.unsqueeze(1).to(dtype=gathered.dtype)
 
         # (B, C, Nx, Ny, Nz) -> (B, C, Nx, Nz, Ny)

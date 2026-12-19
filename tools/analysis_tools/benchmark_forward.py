@@ -132,7 +132,7 @@ def check_forward_outputs(model, inputs, logger):
     for name in ('backbone', 'fv_lane_head', 'bev_lane_head',
                  's32_view_transformer', 's64_view_transformer',
                  'voxel_projection', 'view_transformer',
-                 'learned_height_compressor', 'mlp_mixer'):
+                 'height_distr_branch', 'height_compressor', 'mlp_mixer'):
         module = getattr(model, name, None)
         if module is None:
             continue
