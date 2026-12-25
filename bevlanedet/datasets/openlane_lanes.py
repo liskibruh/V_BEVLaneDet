@@ -17,7 +17,7 @@ class OpenLaneDataset(LaneDataset):
     folder of per-frame JSON annotations per segment; at most
     ``MAX_SAMPLES_PER_SEGMENT`` files are loaded from each segment."""
 
-    MAX_SAMPLES_PER_SEGMENT = 25
+    MAX_SAMPLES_PER_SEGMENT = 100000
 
     def __init__(self, data_root, ann_dir, pipeline, lazy_init=False):
         self.ann_dir = os.path.join(data_root, ann_dir)

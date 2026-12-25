@@ -9,11 +9,11 @@ with read_base():
     
 
 # ---- ablations ------------------------------------------------------------
-mean_or_reshape_compression = "mean"        # 'mean' or 'reshape'
-with_mlp_mixer = False
+mean_or_reshape_compression = "reshape"        # 'mean' or 'reshape'
+with_mlp_mixer = True
 with_centerness_weighting = False
 with_height_weighting = False
-with_virtual_cam = False
+with_virtual_cam = True
 with_aux_fv_head = True
 
 
@@ -67,9 +67,15 @@ custom_imports = dict(
 )
 
 # example work_dir name: vox_gpu_apollo_ablation_mean00001
-work_dir = f'./work_dirs_train/vox_gpu_apollo_ablation_\
-    {mean_or_reshape_compression}{int(with_mlp_mixer)}{int(with_centerness_weighting)}\
-    {int(with_height_weighting)}{int(with_virtual_cam)}{int(with_aux_fv_head)}'
+work_dir = (
+    f'./work_dirs_train/vox_gpu_apollo_standard_'
+    f'{mean_or_reshape_compression}'
+    f'{int(with_mlp_mixer)}'
+    f'{int(with_centerness_weighting)}'
+    f'{int(with_height_weighting)}'
+    f'{int(with_virtual_cam)}'
+    f'{int(with_aux_fv_head)}'
+)
 
 randomness = dict(
     seed=42,

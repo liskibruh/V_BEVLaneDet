@@ -10,4 +10,5 @@ __pycache__/
 /work_dirs
 /work_dirs_train
 /work_dirs_test
+/logs_ablations
 /*egg-info*
